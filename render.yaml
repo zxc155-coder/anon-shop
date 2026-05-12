@@ -24,9 +24,9 @@ services:
       - key: TELEGRAM_BOT_TOKEN
         sync: false      # set manually in Render dashboard (secret)
       - key: OWNER_TELEGRAM_ID
-        value: "8249946545"
+        sync: false      # set via dashboard (your Telegram numeric ID)
       - key: OWNER_USERNAME
-        value: vikysenkas
+        sync: false      # set via dashboard (Telegram @username without @)
       - key: WEB_APP_URL
         sync: false      # set to the Render service URL after first deploy, e.g. https://anon.onrender.com
       - key: KEEPALIVE_URL
