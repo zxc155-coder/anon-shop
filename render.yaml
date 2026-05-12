@@ -1,0 +1,43 @@
+## Render Blueprint — one-click deploy spec.
+## See https://render.com/docs/blueprint-spec
+##
+## Apply: https://dashboard.render.com/blueprints → "New Blueprint Instance" →
+## pick the `zxc155-coder/BURMALDA` repo → fill in env vars → "Apply".
+
+services:
+  - type: web
+    name: burmalda
+    runtime: docker
+    plan: starter        # paid Starter: $7/mo — free tier would sleep and kill aiogram polling
+    region: frankfurt    # closest to RU/EU users; change if needed
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true     # redeploy on every push to main
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DATABASE_PATH
+        value: /var/data/shop.db
+      - key: HOST
+        value: 0.0.0.0
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false      # set manually in Render dashboard (secret)
+      - key: OWNER_TELEGRAM_ID
+        value: "8249946545"
+      - key: OWNER_USERNAME
+        value: vikysenkas
+      - key: WEB_APP_URL
+        sync: false      # set to the Render service URL after first deploy, e.g. https://burmalda.onrender.com
+      - key: KEEPALIVE_URL
+        sync: false      # same as WEB_APP_URL — keeps the dyno warm
+      - key: KEEPALIVE_INTERVAL
+        value: "600"
+      - key: WELCOME_MANUAL_URL
+        value: https://telegra.ph/example-welcome
+      - key: MANUALS
+        value: "Как использовать Яндекс Сплит|https://telegra.ph/example-1,Инструкция для WB|https://telegra.ph/example-2,Правила безопасности|https://telegra.ph/example-3,Почему аккаунты падают|https://telegra.ph/example-4,Частые вопросы|https://telegra.ph/example-5"
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
