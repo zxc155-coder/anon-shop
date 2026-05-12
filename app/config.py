@@ -39,8 +39,8 @@ class Settings(BaseSettings):
         ),
     )
     keepalive_interval: int = Field(
-        default=600,
-        description="How often (seconds) to ping KEEPALIVE_URL. Default: 10 minutes.",
+        default=300,
+        description="How often (seconds) to ping KEEPALIVE_URL. Default: 5 minutes.",
     )
 
     welcome_manual_url: str = Field(

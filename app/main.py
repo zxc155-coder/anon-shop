@@ -108,7 +108,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="BURMALDA — Магазин аккаунтов",
+        title="anon — магазин аккаунтов",
         version="0.2.0",
         lifespan=lifespan,
     )

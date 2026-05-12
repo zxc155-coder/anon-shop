@@ -1,4 +1,4 @@
-# BURMALDA — Telegram Account Shop
+# anon — Telegram Account Shop
 
 Telegram-бот с Web App для продажи аккаунтов Яндекс.Сплит и Wildberries. Аккаунты
 не хранятся в базе — они генерируются на лету при покупке (ФИО, логин, пароль, лимит).
@@ -67,8 +67,8 @@ Telegram требует, чтобы Web App открывался по HTTPS. Д�
 ## Деплой (Docker)
 
 ```bash
-docker build -t burmalda .
-docker run -p 8080:8080 --env-file .env -v $PWD/data:/app/data burmalda
+docker build -t anon-shop .
+docker run -p 8080:8080 --env-file .env -v $PWD/data:/app/data anon-shop
 ```
 
 ## Переменные окружения
