@@ -474,18 +474,36 @@
       renderOrders();
     } catch (err) {
       if (err.status === 401) {
-        list.innerHTML = `
-          <div class="empty">
-            <span class="empty__icon">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-            </span>
-            <h3 class="empty__title">Откройте через Telegram</h3>
-            <p class="empty__text">История покупок доступна только в Web App из чата с ботом.</p>
-          </div>
-        `;
+        if (tg) {
+          list.innerHTML = `
+            <div class="empty">
+              <span class="empty__icon">
+                <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
+                  <path d="M12 8v4l3 2"/>
+                </svg>
+              </span>
+              <h3 class="empty__title">Сессия не валидна</h3>
+              <p class="empty__text">Обновите страницу или откройте магазин заново через кнопку «Магазин» в чате с ботом.</p>
+              <button class="cta cta--primary" id="orders-retry" type="button">Обновить</button>
+            </div>
+          `;
+          const retry = document.getElementById("orders-retry");
+          if (retry) retry.addEventListener("click", () => { state.purchases = []; loadOrders(); });
+        } else {
+          list.innerHTML = `
+            <div class="empty">
+              <span class="empty__icon">
+                <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </span>
+              <h3 class="empty__title">Откройте через Telegram</h3>
+              <p class="empty__text">История заказов видна в приложении Telegram. Откройте бота @splitovabot и нажмите кнопку «Магазин».</p>
+            </div>
+          `;
+        }
         return;
       }
       list.innerHTML = `<div class="empty"><h3 class="empty__title">Не удалось загрузить</h3><p class="empty__text">${err.message || ""}</p></div>`;
@@ -565,11 +583,37 @@
   function bindTopup() {
     const input = $("#topup-amount");
     const label = $("#topup-amount-label");
+    const tonAmount = $("#topup-amount-ton");
+    const tonRateLabel = $("#topup-ton-rate");
+    const methodTon = $("#topup-method-ton");
+    const methodManual = $("#topup-method-manual");
+    const goBtn = $("#topup-go");
+
+    state.topupMethod = "ton";
+
+    function tonRate() {
+      return (state.me && state.me.ton_rub_rate) || 400;
+    }
+    function selectMethod(name) {
+      state.topupMethod = name;
+      if (methodTon) methodTon.classList.toggle("method--selected", name === "ton");
+      if (methodManual) methodManual.classList.toggle("method--selected", name === "manual");
+      updateLabel();
+    }
 
     const updateLabel = () => {
       const v = Math.max(0, parseInt(input.value, 10) || 0);
       state.topupAmount = v;
-      label.textContent = fmtMoney(v);
+      if (state.topupMethod === "ton") {
+        label.innerHTML = `Оплатить ${fmtMoney(v)}`;
+      } else {
+        label.innerHTML = `Написать на ${fmtMoney(v)}`;
+      }
+      if (tonAmount) {
+        const t = (v / tonRate()).toFixed(2);
+        tonAmount.textContent = `≈ ${t} TON`;
+      }
+      if (tonRateLabel) tonRateLabel.textContent = `1 TON ≈ ${fmtMoney(tonRate())}`;
       $$(".topup-quick__btn").forEach((b) => {
         b.classList.toggle("topup-quick__btn--active", parseInt(b.getAttribute("data-amount"), 10) === v);
       });
@@ -583,15 +627,43 @@
         updateLabel();
       });
     });
+    if (methodTon) methodTon.addEventListener("click", () => { haptic("light"); selectMethod("ton"); });
+    if (methodManual) methodManual.addEventListener("click", () => { haptic("light"); selectMethod("manual"); });
+
+    // Hide TON option if backend disabled it.
+    if (state.me && state.me.ton_enabled === false && methodTon) {
+      methodTon.style.display = "none";
+      selectMethod("manual");
+    } else {
+      selectMethod("ton");
+    }
     updateLabel();
 
-    $("#topup-go").addEventListener("click", () => {
-      const handle = (state.me && state.me.owner_username) || "vikysenkas";
+    goBtn.addEventListener("click", async () => {
       const amount = state.topupAmount || 0;
       if (amount < 100) {
-        showToast("Введите сумму больше 100 ₽", "error");
+        showToast("Введите сумму от 100 ₽", "error");
         return;
       }
+      if (state.topupMethod === "ton") {
+        goBtn.disabled = true;
+        const oldHtml = goBtn.innerHTML;
+        goBtn.innerHTML = '<span>Создаём счёт…</span>';
+        try {
+          const inv = await api("/api/topup/ton", { method: "POST", body: JSON.stringify({ amount_rub: amount }) });
+          if (tg && tg.openTelegramLink) {
+            try { tg.openTelegramLink(inv.pay_url); return; } catch (e) {}
+          }
+          window.open(inv.pay_url, "_blank");
+        } catch (err) {
+          showToast(err.message || "Не удалось создать счёт", "error");
+        } finally {
+          goBtn.disabled = false;
+          goBtn.innerHTML = oldHtml;
+        }
+        return;
+      }
+      const handle = (state.me && state.me.owner_username) || "vikysenkas";
       const url = `https://t.me/${handle}?text=${encodeURIComponent(`Привет! Хочу пополнить баланс на ${amount} ₽`)}`;
       if (tg && tg.openTelegramLink) {
         try { tg.openTelegramLink(url); return; } catch (e) {}
