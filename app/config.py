@@ -58,6 +58,19 @@ class Settings(BaseSettings):
         description="Comma-separated list of manuals in 'Title|URL' format (used as seed for the DB).",
     )
 
+    anonimwallet_api_key: str = Field(
+        default="",
+        description="AnonimWallet Pay API key (aw_live_…) for TON top-ups. Empty disables crypto payments.",
+    )
+    anonimwallet_base_url: str = Field(
+        default="https://ton-wallet-bot-vgur.onrender.com",
+        description="AnonimWallet Pay API base URL.",
+    )
+    ton_rub_rate: float = Field(
+        default=400.0,
+        description="Static TON→RUB exchange rate used to convert top-up amounts. Override with env if needed.",
+    )
+
     def parsed_manuals(self) -> list[tuple[str, str]]:
         """Parse the MANUALS env-var string into a list of (title, url) tuples."""
         result: list[tuple[str, str]] = []

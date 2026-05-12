@@ -83,3 +83,46 @@ async def notify_purchase(
         await bot.send_message(user_id, text)
     except Exception:
         logger.exception("Failed to send purchase notification to %s", user_id)
+
+
+async def notify_topup(
+    user_id: int,
+    *,
+    amount_rub: int,
+    balance: int,
+    token: str = "",
+) -> None:
+    """Send a Telegram message confirming a successful crypto top-up.
+
+    Falls back to a one-shot Bot client when the long-running bot isn't
+    initialised yet (e.g. during webhook handling on a fresh process).
+    """
+    fmt_amount = f"{amount_rub:,} ₽".replace(",", " ")
+    fmt_balance = f"{balance:,} ₽".replace(",", " ")
+    text = (
+        "✅ <b>Оплата зачислена</b>\n\n"
+        f"Получили: <b>{fmt_amount}</b>\n"
+        f"Баланс: <b>{fmt_balance}</b>\n\n"
+        "Можно покупать аккаунты в Web App → «Аккаунты»."
+    )
+    bot = get_bot()
+    owned_bot: Bot | None = None
+    if bot is None and token:
+        owned_bot = Bot(
+            token=token,
+            default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+        )
+        bot = owned_bot
+    if bot is None:
+        logger.warning("notify_topup: no bot available (token missing)")
+        return
+    try:
+        await bot.send_message(user_id, text)
+    except Exception:
+        logger.exception("Failed to send topup notification to %s", user_id)
+    finally:
+        if owned_bot is not None:
+            try:
+                await owned_bot.session.close()
+            except Exception:
+                logger.exception("Failed to close one-shot Bot session")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -12,7 +13,16 @@ from .auth import InitDataError, WebAppUser, authenticate
 from .catalog import CATALOG, TIER_META, get_product
 from .config import Settings, get_settings
 from .generator import generate_account
+from .payments import (
+    PaymentError,
+    create_invoice,
+    decode_payload,
+    encode_payload,
+    rub_to_ton,
+    verify_webhook_signature,
+)
 from .repository import (
+    add_balance,
     ensure_user,
     get_user,
     list_manuals,
@@ -86,6 +96,8 @@ class MeOut(BaseModel):
     balance: int
     owner_username: str
     web_app_url: str
+    ton_enabled: bool = False
+    ton_rub_rate: float = 0.0
 
 
 class PurchaseRequest(BaseModel):
@@ -170,6 +182,8 @@ async def me_endpoint(
         balance=balance,
         owner_username=settings.owner_username,
         web_app_url=settings.web_app_url,
+        ton_enabled=bool(settings.anonimwallet_api_key),
+        ton_rub_rate=float(settings.ton_rub_rate),
     )
 
 
@@ -247,3 +261,107 @@ async def purchases_endpoint(user: WebAppUser = Depends(current_user)) -> list[P
 @router.get("/api/health")
 async def health() -> dict[str, Any]:
     return {"status": "ok"}
+
+
+# --- TON top-ups (AnonimWallet Pay) -----------------------------------------
+
+class TopupTonRequest(BaseModel):
+    amount_rub: int = Field(ge=100, le=1_000_000)
+
+
+class TopupTonOut(BaseModel):
+    invoice_id: str
+    pay_url: str
+    amount_ton: float
+    amount_rub: int
+    expires_at: int
+
+
+@router.post("/api/topup/ton", response_model=TopupTonOut)
+async def topup_ton_endpoint(
+    payload: TopupTonRequest,
+    user: WebAppUser = Depends(current_user),
+    settings: Settings = Depends(get_settings),
+) -> TopupTonOut:
+    if not settings.anonimwallet_api_key:
+        raise HTTPException(status_code=503, detail="ton_payments_disabled")
+    if not settings.web_app_url:
+        raise HTTPException(status_code=503, detail="web_app_url_not_configured")
+
+    amount_ton = rub_to_ton(payload.amount_rub, settings.ton_rub_rate)
+    if amount_ton < 0.01:
+        raise HTTPException(status_code=400, detail="amount_too_small")
+
+    invoice_payload = encode_payload(user_id=user.id, amount_rub=payload.amount_rub)
+    callback_url = f"{settings.web_app_url.rstrip('/')}/webhook/anonimwallet"
+    try:
+        resp = await create_invoice(
+            settings=settings,
+            amount_ton=amount_ton,
+            payload=invoice_payload,
+            description=f"anon · пополнение баланса на {payload.amount_rub} ₽",
+            callback_url=callback_url,
+        )
+    except PaymentError as exc:
+        logger.warning("Failed to create TON invoice: %s", exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    invoice = resp["invoice"]
+    return TopupTonOut(
+        invoice_id=str(invoice["id"]),
+        pay_url=str(resp["pay_url"]),
+        amount_ton=amount_ton,
+        amount_rub=payload.amount_rub,
+        expires_at=int(invoice["expires_at"]),
+    )
+
+
+@router.post("/webhook/anonimwallet")
+async def anonimwallet_webhook(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Webhook receiver for AnonimWallet Pay (invoice.paid events)."""
+    if not settings.anonimwallet_api_key:
+        raise HTTPException(status_code=503, detail="ton_payments_disabled")
+
+    raw = await request.body()
+    sig = request.headers.get("X-AnonimWallet-Signature", "") or request.headers.get(
+        "x-anonimwallet-signature", ""
+    )
+    if not verify_webhook_signature(settings.anonimwallet_api_key, raw, sig):
+        logger.warning("Webhook signature mismatch (len=%d)", len(raw))
+        raise HTTPException(status_code=401, detail="bad_signature")
+
+    try:
+        data = json.loads(raw.decode())
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Bad JSON in webhook: %s", exc)
+        raise HTTPException(status_code=400, detail="bad_json") from exc
+
+    event = str(data.get("event", ""))
+    if event != "invoice.paid":
+        return {"ok": True, "ignored": event}
+
+    payload_raw = str(data.get("payload", ""))
+    try:
+        user_id, amount_rub = decode_payload(payload_raw)
+    except Exception:  # noqa: BLE001
+        logger.warning("Bad payload in TON webhook: %r", payload_raw)
+        return {"ok": False, "error": "bad_payload"}
+
+    new_balance = await add_balance(user_id, amount_rub)
+    invoice_id = str(data.get("invoice_id", ""))
+    logger.info(
+        "TON top-up confirmed: invoice=%s user=%d rub=%d -> balance=%d",
+        invoice_id, user_id, amount_rub, new_balance,
+    )
+
+    try:
+        from .bot.bot import notify_topup
+
+        await notify_topup(user_id, amount_rub=amount_rub, balance=new_balance, token=settings.telegram_bot_token)
+    except Exception:  # pragma: no cover - never let TG failures fail the webhook
+        logger.exception("Failed to notify Telegram about TON top-up")
+
+    return {"ok": True, "balance": new_balance}
