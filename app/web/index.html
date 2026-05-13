@@ -2,7 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <title>anon · магазин аккаунтов</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,7 +27,7 @@
       <header class="topbar">
         <div class="brand" aria-label="anon">
           <span class="brand__mark">
-            <svg viewBox="0 0 32 32" width="20" height="20" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="18" height="18" fill="none" aria-hidden="true">
               <circle cx="16" cy="16" r="13" fill="currentColor" opacity="0.18"/>
               <path d="M4.5 14.5C9 11 12.5 10.5 16 10.5s7 0.5 11.5 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>
               <circle cx="11.5" cy="17.5" r="3" fill="currentColor"/>
@@ -36,9 +36,10 @@
             </svg>
           </span>
           <span class="brand__name">anon</span>
+          <span class="brand__pulse" aria-hidden="true"></span>
         </div>
         <button id="balance-pill" class="balance-pill" type="button" title="Баланс">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="2" y="6" width="20" height="14" rx="2"/>
             <path d="M2 10h20"/>
           </svg>
@@ -49,61 +50,96 @@
       <main id="screen-root">
         <!-- ============== HOME ============== -->
         <section class="screen" data-screen="home">
-          <div class="screen__intro">
-            <div class="screen__eyebrow" id="home-eyebrow">Сегодня</div>
-            <h1 class="screen__title">
+          <div class="hero">
+            <div class="hero__eyebrow" id="home-eyebrow">Сегодня</div>
+            <h1 class="hero__title">
               <span id="home-greeting">Привет</span>
               <span class="wave" aria-hidden="true">👋</span>
             </h1>
-            <p class="screen__subtitle">Выбирайте аккаунт и стартуйте свой первый заказ</p>
+            <p class="hero__subtitle">Выбирай аккаунт и оформляй заказ за пару тапов</p>
+            <div class="hero__stats">
+              <div class="hero-stat">
+                <span class="hero-stat__num">5</span>
+                <span class="hero-stat__label">категорий</span>
+              </div>
+              <div class="hero-stat">
+                <span class="hero-stat__num" id="hero-products-count">39</span>
+                <span class="hero-stat__label">тарифов</span>
+              </div>
+              <div class="hero-stat">
+                <span class="hero-stat__num">24/7</span>
+                <span class="hero-stat__label">саппорт</span>
+              </div>
+            </div>
           </div>
 
           <h3 class="section-h">Быстрые действия</h3>
           <div class="quick-grid">
             <button class="quick" data-go="accounts" type="button">
               <span class="quick__icon quick__icon--blue">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                   <circle cx="9" cy="7" r="4"/>
                   <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
                   <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                 </svg>
               </span>
-              <span class="quick__label">Аккаунты</span>
+              <span class="quick__body">
+                <span class="quick__label">Аккаунты</span>
+                <span class="quick__hint">от 850 ₽</span>
+              </span>
             </button>
-            <button class="quick" data-go="manuals" type="button">
+            <button class="quick" data-go="faq" type="button">
               <span class="quick__icon quick__icon--green">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
                 </svg>
               </span>
-              <span class="quick__label">Мануалы</span>
+              <span class="quick__body">
+                <span class="quick__label">FAQ</span>
+                <span class="quick__hint">безопасный приём</span>
+              </span>
             </button>
             <button class="quick" data-go="orders" type="button">
               <span class="quick__icon quick__icon--orange">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
                   <path d="M3 6h18"/>
                   <path d="M16 10a4 4 0 0 1-8 0"/>
                 </svg>
               </span>
-              <span class="quick__label">Заказы</span>
+              <span class="quick__body">
+                <span class="quick__label">Заказы</span>
+                <span class="quick__hint">мои покупки</span>
+              </span>
             </button>
             <button class="quick" data-go="topup" type="button">
               <span class="quick__icon quick__icon--purple">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="2" y="6" width="20" height="14" rx="2"/>
                   <path d="M2 10h20"/>
                 </svg>
               </span>
-              <span class="quick__label">Пополнить</span>
+              <span class="quick__body">
+                <span class="quick__label">Пополнить</span>
+                <span class="quick__hint">TON · ручной</span>
+              </span>
             </button>
+          </div>
+
+          <h3 class="section-h">Категории</h3>
+          <div class="cat-strip" id="cat-strip"></div>
+
+          <h3 class="section-h">Что говорят покупатели</h3>
+          <div class="reviews" id="reviews-list">
+            <div class="review review--skeleton"></div>
           </div>
 
           <div class="welcome-card">
             <span class="welcome-card__icon">
-              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                 <circle cx="9" cy="7" r="4"/>
                 <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
@@ -111,15 +147,12 @@
               </svg>
             </span>
             <h3 class="welcome-card__title">Добро пожаловать!</h3>
-            <p class="welcome-card__text">Начните с покупки аккаунтов для работы</p>
+            <p class="welcome-card__text">39+ тарифов · 5 категорий · 24/7 поддержка</p>
             <button class="cta cta--primary" data-go="accounts" type="button">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                <circle cx="9" cy="7" r="4"/>
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 12 10 17 19 8"/>
               </svg>
-              Купить аккаунты
+              Открыть каталог
             </button>
           </div>
         </section>
@@ -127,25 +160,43 @@
         <!-- ============== ACCOUNTS ============== -->
         <section class="screen" data-screen="accounts" hidden>
           <div class="screen__intro">
-            <h1 class="screen__title screen__title--center">Доступные к покупке аккаунты</h1>
-            <p class="screen__subtitle screen__subtitle--center" id="accounts-counter">Показано: 0 из 0</p>
+            <h1 class="screen__title">Каталог аккаунтов</h1>
+            <p class="screen__subtitle" id="accounts-counter">Показано: 0 из 0</p>
           </div>
 
           <div class="segment-wrap">
-            <div class="segment-label">Режим работы</div>
-            <div class="segment" id="tier-segment"></div>
+            <div class="segment-label">Категория</div>
+            <div class="segment segment--scroll" id="tier-segment"></div>
           </div>
 
           <div id="accounts-list" class="account-list"></div>
         </section>
 
-        <!-- ============== MANUALS ============== -->
-        <section class="screen" data-screen="manuals" hidden>
+        <!-- ============== FAQ ============== -->
+        <section class="screen" data-screen="faq" hidden>
           <div class="screen__intro">
-            <h1 class="screen__title">Мануалы и гайды</h1>
-            <p class="screen__subtitle">База знаний: как забрать заказ, оформить покупку и не словить блок</p>
+            <h1 class="screen__title screen__title--accent">FAQ</h1>
+            <p class="screen__subtitle">Как безопасно забрать заказ — без паспорта, через постамат и ПВЗ</p>
           </div>
-          <div id="manuals-list" class="manual-list"></div>
+
+          <div class="faq-chips" id="faq-chips"></div>
+
+          <div id="faq-list" class="faq-list">
+            <div class="faq-skeleton"></div>
+            <div class="faq-skeleton"></div>
+            <div class="faq-skeleton"></div>
+          </div>
+
+          <div class="faq-cta">
+            <div class="faq-cta__head">Не нашли ответ?</div>
+            <p class="faq-cta__text">Напишите владельцу — отвечаем 24/7. Среднее время ответа 5–20 минут.</p>
+            <a class="cta cta--primary cta--block" id="faq-support-btn" href="#" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+              </svg>
+              Написать в поддержку
+            </a>
+          </div>
         </section>
 
         <!-- ============== ORDERS ============== -->
@@ -156,7 +207,7 @@
               <p class="screen__subtitle">История ваших купленных аккаунтов</p>
             </div>
             <button class="pill-btn" type="button" id="orders-refresh">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 12a9 9 0 1 0 3-6.7"/>
                 <path d="M3 3v6h6"/>
               </svg>
@@ -176,7 +227,7 @@
           <div class="topup-card">
             <div class="topup-card__head">
               <span class="topup-card__icon">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="2" y="6" width="20" height="14" rx="3"/>
                   <path d="M2 10h20"/>
                 </svg>
@@ -194,17 +245,19 @@
               id="topup-amount"
             />
             <div class="topup-quick">
+              <button class="topup-quick__btn" data-amount="1000" type="button">1 000</button>
               <button class="topup-quick__btn" data-amount="3000" type="button">3 000</button>
               <button class="topup-quick__btn" data-amount="5000" type="button">5 000</button>
               <button class="topup-quick__btn" data-amount="10000" type="button">10к</button>
               <button class="topup-quick__btn" data-amount="25000" type="button">25к</button>
+              <button class="topup-quick__btn" data-amount="50000" type="button">50к</button>
             </div>
           </div>
 
           <div class="topup-card">
             <div class="topup-card__head">
               <span class="topup-card__icon">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7"/>
                   <path d="M16 21h6"/>
                   <path d="M19 18v6"/>
@@ -215,7 +268,7 @@
 
             <button class="method method--ton method--selected" id="topup-method-ton" type="button">
               <span class="method__icon method__icon--ton">
-                <svg viewBox="0 0 64 64" width="24" height="24" fill="currentColor" aria-hidden="true">
+                <svg viewBox="0 0 64 64" width="20" height="20" fill="currentColor" aria-hidden="true">
                   <circle cx="32" cy="32" r="30" fill="currentColor" opacity="0.18"/>
                   <path d="M16 20h32l-16 26z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>
                   <path d="M32 20v26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
@@ -226,7 +279,7 @@
                 <div class="method__meta">Авто-зачисление за 30–90 сек · <span id="topup-ton-rate">1 TON ≈ 400 ₽</span></div>
               </div>
               <span class="method__check">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
               </span>
@@ -234,7 +287,7 @@
 
             <button class="method" id="topup-method-manual" type="button">
               <span class="method__icon">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
                 </svg>
               </span>
@@ -243,7 +296,7 @@
                 <div class="method__meta">@<span id="owner-handle">vikysenkas</span> · ручное зачисление</div>
               </div>
               <span class="method__check">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
               </span>
@@ -254,7 +307,7 @@
           </div>
 
           <button class="cta cta--primary cta--block" id="topup-go" type="button">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="5 12 10 17 19 8"/>
             </svg>
             <span id="topup-amount-label">Оплатить 3 000 ₽</span>
@@ -264,7 +317,7 @@
 
       <!-- Help FAB -->
       <button id="help-fab" class="help-fab" type="button" aria-label="Связаться с поддержкой">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10"/>
           <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
           <line x1="12" y1="17" x2="12.01" y2="17"/>
@@ -275,7 +328,7 @@
       <nav class="tabbar" id="tabbar">
         <button class="tabbar__btn tabbar__btn--active" data-screen="home" type="button">
           <span class="tabbar__icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
               <polyline points="9 22 9 12 15 12 15 22"/>
             </svg>
@@ -284,27 +337,27 @@
         </button>
         <button class="tabbar__btn" data-screen="accounts" type="button">
           <span class="tabbar__icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="3"/>
+              <path d="M2 10h20"/>
+              <path d="M7 15h4"/>
             </svg>
           </span>
-          <span class="tabbar__label">Аккаунты</span>
+          <span class="tabbar__label">Каталог</span>
         </button>
-        <button class="tabbar__btn" data-screen="manuals" type="button">
+        <button class="tabbar__btn" data-screen="faq" type="button">
           <span class="tabbar__icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
             </svg>
           </span>
-          <span class="tabbar__label">Мануалы</span>
+          <span class="tabbar__label">FAQ</span>
         </button>
         <button class="tabbar__btn" data-screen="orders" type="button">
           <span class="tabbar__icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
               <path d="M3 6h18"/>
               <path d="M16 10a4 4 0 0 1-8 0"/>
@@ -314,25 +367,29 @@
         </button>
         <button class="tabbar__btn" data-screen="topup" type="button">
           <span class="tabbar__icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="2" y="6" width="20" height="14" rx="2"/>
               <path d="M2 10h20"/>
+              <path d="M12 16h2"/>
             </svg>
           </span>
-          <span class="tabbar__label">Пополнить</span>
+          <span class="tabbar__label">Баланс</span>
         </button>
       </nav>
 
-      <!-- Modal & toast -->
+      <!-- Modal -->
       <div id="modal" class="modal" hidden>
-        <div class="modal__backdrop" data-close></div>
-        <div class="modal__card" role="dialog" aria-modal="true">
-          <button class="modal__close" type="button" data-close aria-label="Закрыть">×</button>
+        <div class="modal__backdrop" data-close="1"></div>
+        <div class="modal__card">
+          <button class="modal__close" type="button" data-close="1" aria-label="Закрыть">×</button>
           <div id="modal-body"></div>
         </div>
       </div>
+
+      <!-- Toast -->
       <div id="toast" class="toast" hidden></div>
     </div>
+
     <script src="/static/app.js"></script>
   </body>
 </html>
