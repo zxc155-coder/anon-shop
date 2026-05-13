@@ -14,17 +14,22 @@
     }
   }
 
+  const SCREEN_LIST = ["home", "accounts", "faq", "orders", "topup"];
+
   // --- State ---
   const state = {
     catalog: [],
     tiers: [],
-    manuals: [],
+    faq: [],
+    reviews: [],
     purchases: [],
     me: null,
     activeScreen: "home",
     activeTier: "split_basic",
     pendingPurchase: null,
     topupAmount: 3000,
+    faqLoaded: false,
+    reviewsLoaded: false,
   };
 
   // Cached fake preview names so the "list of accounts" stays stable per session.
@@ -37,7 +42,6 @@
   const FIRST_NAMES_F = ["Анна","Кристина","Юлия","Дарья","Ольга","Светлана","Марина","Алина","Полина","Ксения"];
   const previewsByTier = {};
   function generatePreviewName(seed) {
-    // Stable PRNG based on the seed (string) so the list doesn't reshuffle every render.
     let h = 0;
     for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
     const rand = () => {
@@ -101,12 +105,15 @@
   }
 
   function setBalance(value) {
-    $("#balance-amount").textContent = fmtMoney(value);
+    const el = $("#balance-amount");
+    el.textContent = fmtMoney(value);
   }
 
   function setOwnerHandle(handle) {
     const el = $("#owner-handle");
     if (el && handle) el.textContent = handle;
+    const sup = $("#faq-support-btn");
+    if (sup && handle) sup.setAttribute("href", `https://t.me/${handle}`);
   }
 
   // --- Modal ---
@@ -127,6 +134,7 @@
 
   // --- Screen routing ---
   function showScreen(name) {
+    if (!SCREEN_LIST.includes(name)) name = "home";
     state.activeScreen = name;
     $$(".screen").forEach((el) => {
       el.hidden = el.getAttribute("data-screen") !== name;
@@ -134,9 +142,9 @@
     $$(".tabbar__btn").forEach((btn) => {
       btn.classList.toggle("tabbar__btn--active", btn.getAttribute("data-screen") === name);
     });
-    // Lazy-load data per screen
-    if (name === "manuals" && state.manuals.length === 0) loadManuals();
     if (name === "orders") loadOrders();
+    if (name === "faq" && !state.faqLoaded) loadFaq();
+    if (name === "accounts") renderAccountsList();
     haptic("light");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -153,17 +161,128 @@
     const now = new Date();
     const days = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
     eyebrow.textContent = days[now.getDay()] + " · сегодня";
+
+    // Update product count in hero
+    const cnt = $("#hero-products-count");
+    if (cnt) cnt.textContent = state.catalog.length || "—";
   }
 
-  // --- Accounts screen ---
+  // --- Tier helpers ---
   function tierColorVars(color) {
     if (color === "purple")
       return { segColor: "rgba(185,100,255,0.55)", segGlow: "rgba(185,100,255,0.4)", cardGlow: "rgba(185,100,255,0.10)", dot: "#b964ff" };
     if (color === "pink")
       return { segColor: "rgba(255,109,196,0.55)", segGlow: "rgba(255,109,196,0.4)", cardGlow: "rgba(255,109,196,0.10)", dot: "#ff6dc4" };
+    if (color === "orange")
+      return { segColor: "rgba(241,165,40,0.55)", segGlow: "rgba(241,165,40,0.4)", cardGlow: "rgba(241,165,40,0.10)", dot: "#f1a528" };
+    if (color === "green")
+      return { segColor: "rgba(56,211,153,0.55)", segGlow: "rgba(56,211,153,0.4)", cardGlow: "rgba(56,211,153,0.10)", dot: "#38d399" };
     return { segColor: "rgba(58,161,255,0.55)", segGlow: "rgba(58,161,255,0.4)", cardGlow: "rgba(58,161,255,0.10)", dot: "#3aa1ff" };
   }
 
+  function categoryTitle(cat) {
+    if (cat === "wb") return "Wildberries";
+    if (cat === "yandex_split") return "Яндекс Сплит";
+    if (cat === "ozon") return "Ozon рассрочка";
+    if (cat === "tinkoff") return "Тинькофф Долями";
+    return cat;
+  }
+
+  function tierIconPath(tierId) {
+    // Returns inner SVG markup for the tier icon shown in the segment.
+    if (tierId === "split_basic" || tierId === "split_improved") {
+      return '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/>';
+    }
+    if (tierId === "wb") {
+      return '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>';
+    }
+    if (tierId === "ozon") {
+      return '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-7"/>';
+    }
+    if (tierId === "tinkoff_dolyami") {
+      return '<rect x="3" y="6" width="18" height="13" rx="3"/><line x1="9" y1="6" x2="9" y2="19"/><line x1="15" y1="6" x2="15" y2="19"/>';
+    }
+    return '<circle cx="12" cy="12" r="9"/>';
+  }
+
+  // --- Home: Category strip ---
+  function renderCategoryStrip() {
+    const strip = $("#cat-strip");
+    if (!strip) return;
+    strip.innerHTML = "";
+    state.tiers.forEach((t) => {
+      const count = state.catalog.filter((p) => p.tier === t.id).length;
+      const vars = tierColorVars(t.color);
+      const btn = document.createElement("button");
+      btn.className = "cat-card";
+      btn.type = "button";
+      btn.style.setProperty("--cat-glow", vars.cardGlow);
+      btn.style.setProperty("--cat-color", vars.dot);
+      btn.innerHTML = `
+        <span class="cat-card__icon" style="color:${vars.dot};background:${vars.dot.replace("rgb", "rgba").replace(")", ",0.16)").replace("#", "")}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${tierIconPath(t.id)}</svg>
+        </span>
+        <div class="cat-card__body">
+          <div class="cat-card__title">${escapeHTML(t.title)}</div>
+          <div class="cat-card__meta">${escapeHTML(t.subtitle)} · ${count} тариф${count === 1 ? "" : "ов"}</div>
+        </div>
+        <svg class="cat-card__arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+      `;
+      // Workaround for invalid rgba above: use direct rgba for tinted bg
+      const iconEl = btn.querySelector(".cat-card__icon");
+      const c = vars.dot;
+      iconEl.style.background = hexToRgba(c, 0.16);
+      iconEl.style.color = c;
+      btn.addEventListener("click", () => {
+        state.activeTier = t.id;
+        renderTierSegment();
+        renderAccountsList();
+        showScreen("accounts");
+      });
+      strip.appendChild(btn);
+    });
+  }
+
+  function hexToRgba(hex, alpha) {
+    const v = hex.replace("#", "");
+    const r = parseInt(v.substring(0, 2), 16);
+    const g = parseInt(v.substring(2, 4), 16);
+    const b = parseInt(v.substring(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  // --- Home: Reviews carousel ---
+  async function loadReviews() {
+    if (state.reviewsLoaded) return;
+    try {
+      state.reviews = await api("/api/reviews");
+      state.reviewsLoaded = true;
+      renderReviews();
+    } catch (e) {
+      const list = $("#reviews-list");
+      if (list) list.innerHTML = "";
+    }
+  }
+
+  function renderReviews() {
+    const list = $("#reviews-list");
+    if (!list) return;
+    list.innerHTML = "";
+    state.reviews.forEach((r, idx) => {
+      const card = document.createElement("div");
+      card.className = "review";
+      card.style.setProperty("--stagger", idx);
+      const stars = "★".repeat(parseInt(r.rating, 10) || 5);
+      card.innerHTML = `
+        <div class="review__stars">${stars}</div>
+        <p class="review__text">${escapeHTML(r.text)}</p>
+        <div class="review__author">— ${escapeHTML(r.author)}</div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  // --- Accounts: Tier segment ---
   function renderTierSegment() {
     const seg = $("#tier-segment");
     seg.innerHTML = "";
@@ -172,7 +291,7 @@
       btn.type = "button";
       btn.className = "segment__btn";
       btn.setAttribute("data-tier", t.id);
-      btn.innerHTML = `${t.title}<small>${t.subtitle}</small>`;
+      btn.innerHTML = `<span class="segment__icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${tierIconPath(t.id)}</svg></span>${escapeHTML(t.title)}<small>${escapeHTML(t.subtitle)}</small>`;
       const vars = tierColorVars(t.color);
       btn.style.setProperty("--seg-color", vars.segColor);
       btn.style.setProperty("--seg-glow", vars.segGlow);
@@ -188,21 +307,13 @@
   }
 
   // How many preview "available accounts" we show per tier.
-  // Tuned so each tier shows ~20–30 cards — enough to feel alive,
-  // few enough to scroll comfortably on mobile.
-  const TIER_PREVIEW_COUNT = {
-    split_basic: 20,     // 5 products × 4 previews each
-    split_improved: 24,  // 6 products × 4 previews each
-    wb: 20,              // 5 products × 4 previews each
-  };
-
   const STATUS_VARIANTS = [
-    { text: "Готов к заказу — пассивный прогрев",   tone: "good" },
-    { text: "Свежий, без активности",                tone: "good" },
-    { text: "Прогретый 7+ дней",                     tone: "good" },
-    { text: "Чистая история, нет блоков",            tone: "good" },
-    { text: "С привязанной симкой РФ",               tone: "good" },
-    { text: "Без долгов, проверен",                  tone: "good" },
+    { text: "Готов к заказу — прогрев 7+ дней", tone: "good" },
+    { text: "Свежий, без активности",            tone: "good" },
+    { text: "Прогретый, без блоков",             tone: "good" },
+    { text: "Чистая история",                    tone: "good" },
+    { text: "С привязанной симкой РФ",           tone: "good" },
+    { text: "Проверен, без долгов",              tone: "good" },
   ];
 
   function pickStatus(seed) {
@@ -223,7 +334,7 @@
       list.innerHTML = `
         <div class="empty">
           <span class="empty__icon">
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               <line x1="3.27" y1="6.96" x2="12" y2="12.01"/>
               <line x1="12" y1="22.08" x2="12" y2="12"/>
@@ -237,42 +348,41 @@
       return;
     }
 
-    // Build a stable list of preview cards with multiple slots per product so the
-    // user sees 10–17 "available accounts" per category (matches @worksplit_bot style).
-    const total = TIER_PREVIEW_COUNT[state.activeTier] || 12;
-    const perProduct = Math.max(1, Math.ceil(total / products.length));
-    const cards = [];
-    products.forEach((p) => {
-      for (let i = 1; i <= perProduct && cards.length < total; i++) {
-        const key = `${p.id}-${i}`;
-        if (!previewsByTier[key]) previewsByTier[key] = generatePreviewName(key);
-        cards.push({ product: p, name: previewsByTier[key], seed: key });
-      }
+    // One card per product — clean, no inflated preview list (mobile-friendly).
+    const cards = products.map((p) => {
+      const key = p.id;
+      if (!previewsByTier[key]) previewsByTier[key] = generatePreviewName(key);
+      return { product: p, name: previewsByTier[key], seed: key };
     });
 
     $("#accounts-counter").textContent = `Показано: ${cards.length} из ${cards.length}`;
 
-    cards.forEach(({ product, name, seed }) => {
+    cards.forEach(({ product, name, seed }, idx) => {
       const status = pickStatus(seed);
       const card = document.createElement("article");
       card.className = "account-card";
       card.style.setProperty("--card-glow", vars.cardGlow);
+      card.style.setProperty("--stagger", idx);
+      const highlightHtml = product.highlight
+        ? `<span class="account-card__badge account-card__badge--${product.highlight}">${escapeHTML(product.highlight)}</span>`
+        : "";
       card.innerHTML = `
-        <div class="account-card__name">${name}</div>
+        ${highlightHtml}
+        <div class="account-card__name">${escapeHTML(name)}</div>
         <div class="account-card__body">
           <div class="account-card__col">
-            <span class="account-card__label">Статус:</span>
-            <span class="account-card__value account-card__value--good">${status.text}</span>
+            <span class="account-card__label">Статус</span>
+            <span class="account-card__value account-card__value--good">${escapeHTML(status.text)}</span>
           </div>
           <div class="account-card__col" style="align-items:flex-end;text-align:right">
-            <span class="account-card__label">${product.title === "Wildberries" ? "Лимит" : "Сплит"}:</span>
+            <span class="account-card__label">Лимит</span>
             <span class="account-card__limit">
               <span class="account-card__limit-dot" style="background:${vars.dot};box-shadow:0 0 6px ${vars.dot}"></span>
-              ${product.limit.toLocaleString("ru-RU")} RUB
+              ${(product.limit).toLocaleString("ru-RU")} ₽
             </span>
           </div>
           <div class="account-card__col">
-            <span class="account-card__label">Цена:</span>
+            <span class="account-card__label">Цена</span>
             <span class="account-card__price">${fmtMoney(product.price)}</span>
           </div>
           <div style="align-self:end">
@@ -281,11 +391,11 @@
         </div>
         <hr class="account-card__divider"/>
         <span class="account-card__shield">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
             <polyline points="9 12 11 14 15 10"/>
           </svg>
-          Гарантия возврата / замены при фроде
+          Гарантия замены 24ч
         </span>
       `;
       card.querySelector(".account-card__buy").addEventListener("click", () => confirmPurchase(product, name));
@@ -299,8 +409,8 @@
     const enough = balance >= product.price;
     const wrap = document.createElement("div");
     wrap.innerHTML = `
-      <div class="dlg-title">${product.title} · ${product.badge}</div>
-      <div class="dlg-sub">${displayName} · лимит ${fmtMoney(product.limit)}</div>
+      <div class="dlg-title">${escapeHTML(product.title)} · ${escapeHTML(product.badge)}</div>
+      <div class="dlg-sub">${escapeHTML(displayName)} · лимит ${fmtMoney(product.limit)}</div>
       <div class="dlg-price">${fmtMoney(product.price)}</div>
       <div class="dlg-sub">Баланс: <strong style="color:#fff">${fmtMoney(balance)}</strong></div>
       <div class="dlg-actions">
@@ -330,7 +440,7 @@
       } catch (err) {
         haptic("err");
         if (err.status === 402) {
-          showToast("Недостаточно баланса. Пополните у владельца.", "error");
+          showToast("Недостаточно баланса. Пополните баланс.", "error");
         } else if (err.status === 401) {
           showToast("Откройте магазин через Telegram, чтобы покупать.", "error");
         } else {
@@ -347,37 +457,36 @@
     const wrap = document.createElement("div");
     wrap.innerHTML = `
       <div class="dlg-title">✓ Аккаунт куплен</div>
-      <div class="dlg-sub">${p.category === "wb" ? "Wildberries" : "Яндекс Сплит"} · лимит ${fmtMoney(p.limit_rub)}</div>
+      <div class="dlg-sub">${escapeHTML(categoryTitle(p.category))} · лимит ${fmtMoney(p.limit_rub)}</div>
       <div class="account-block">
         <div class="account-block__row">
           <div>
             <div class="account-block__label">ФИО</div>
-            <div class="account-block__value">${p.last_name} ${p.first_name}</div>
+            <div class="account-block__value">${escapeHTML(p.last_name)} ${escapeHTML(p.first_name)}</div>
           </div>
-          <button class="account-block__copy" data-copy="${p.last_name} ${p.first_name}">Копировать</button>
+          <button class="account-block__copy" data-copy="${escapeHTML(p.last_name)} ${escapeHTML(p.first_name)}">Копировать</button>
         </div>
         <div class="account-block__row">
           <div>
             <div class="account-block__label">Логин</div>
-            <div class="account-block__value">${p.login}</div>
+            <div class="account-block__value">${escapeHTML(p.login)}</div>
           </div>
-          <button class="account-block__copy" data-copy="${p.login}">Копировать</button>
+          <button class="account-block__copy" data-copy="${escapeHTML(p.login)}">Копировать</button>
         </div>
         <div class="account-block__row">
           <div>
             <div class="account-block__label">Пароль</div>
-            <div class="account-block__value">${p.password}</div>
+            <div class="account-block__value">${escapeHTML(p.password)}</div>
           </div>
-          <button class="account-block__copy" data-copy="${p.password}">Копировать</button>
+          <button class="account-block__copy" data-copy="${escapeHTML(p.password)}">Копировать</button>
         </div>
       </div>
-      <p class="dlg-sub" style="margin-top:14px">Данные также продублированы в чате с ботом и доступны в разделе «Заказы».</p>
+      <p class="dlg-sub" style="margin-top:12px">Данные также продублированы в чате с ботом и доступны в разделе «Заказы».</p>
     `;
     wrap.querySelectorAll(".account-block__copy").forEach((btn) => {
       btn.addEventListener("click", () => copyToClipboard(btn.getAttribute("data-copy") || ""));
     });
     openModal(wrap);
-    // Refresh orders list in the background so the new purchase appears.
     state.purchases = [];
     loadOrders();
   }
@@ -401,65 +510,62 @@
     showToast(ok ? "Скопировано" : "Не удалось скопировать", ok ? "ok" : "error");
   }
 
-  // --- Manuals screen ---
-  async function loadManuals() {
-    const list = $("#manuals-list");
-    list.innerHTML = `<div class="empty"><span class="empty__icon">…</span><p class="empty__text">Загружаем…</p></div>`;
+  // --- FAQ screen ---
+  async function loadFaq() {
+    const list = $("#faq-list");
     try {
-      state.manuals = await api("/api/manuals");
-      renderManuals();
+      state.faq = await api("/api/faq");
+      state.faqLoaded = true;
+      renderFaq();
     } catch (err) {
-      list.innerHTML = `<div class="empty"><h3 class="empty__title">Не удалось загрузить</h3><p class="empty__text">${err.message || ""}</p></div>`;
+      list.innerHTML = `<div class="empty"><h3 class="empty__title">Не удалось загрузить</h3><p class="empty__text">${escapeHTML(err.message || "")}</p></div>`;
     }
   }
-  function renderManuals() {
-    const list = $("#manuals-list");
+
+  function renderFaq(filterCategory) {
+    const list = $("#faq-list");
     list.innerHTML = "";
-    if (state.manuals.length === 0) {
-      list.innerHTML = `
-        <div class="empty">
-          <span class="empty__icon">
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+    const items = filterCategory && filterCategory !== "all"
+      ? state.faq.filter((f) => f.category === filterCategory)
+      : state.faq;
+
+    // Chips: categories + "all"
+    const chips = $("#faq-chips");
+    if (chips && !chips.dataset.bound) {
+      const allCats = ["all", ...Array.from(new Set(state.faq.map((f) => f.category)))];
+      chips.innerHTML = "";
+      allCats.forEach((cat) => {
+        const c = document.createElement("button");
+        c.className = "chip" + (cat === (filterCategory || "all") ? " chip--active" : "");
+        c.type = "button";
+        c.textContent = cat === "all" ? "Все" : cat;
+        c.addEventListener("click", () => {
+          $$(".chip", chips).forEach((x) => x.classList.remove("chip--active"));
+          c.classList.add("chip--active");
+          renderFaq(cat === "all" ? null : cat);
+        });
+        chips.appendChild(c);
+      });
+      chips.dataset.bound = "1";
+    }
+
+    items.forEach((f, idx) => {
+      const card = document.createElement("details");
+      card.className = "faq-item";
+      card.style.setProperty("--stagger", idx);
+      card.innerHTML = `
+        <summary>
+          <span class="faq-item__cat">${escapeHTML(f.category)}</span>
+          <span class="faq-item__title">${escapeHTML(f.title)}</span>
+          <span class="faq-item__chev">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
             </svg>
           </span>
-          <h3 class="empty__title">Мануалы пока пусты</h3>
-          <p class="empty__text">Загляните позже — раздел обновляется.</p>
-        </div>
+        </summary>
+        <div class="faq-item__body">${escapeHTML(f.body).replace(/\n/g, "<br/>")}</div>
       `;
-      return;
-    }
-    state.manuals.forEach((m) => {
-      const a = document.createElement("a");
-      a.className = "manual";
-      a.href = m.url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.innerHTML = `
-        <span class="manual__icon">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          </svg>
-        </span>
-        <span class="manual__body">
-          <span class="manual__title">${escapeHTML(m.title)}</span>
-          <span class="manual__meta">${escapeHTML(m.url)}</span>
-        </span>
-        <span class="manual__arrow">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </span>
-      `;
-      a.addEventListener("click", (e) => {
-        if (tg && tg.openLink) {
-          e.preventDefault();
-          try { tg.openLink(m.url); } catch (err) { window.open(m.url, "_blank"); }
-        }
-      });
-      list.appendChild(a);
+      list.appendChild(card);
     });
   }
 
@@ -467,48 +573,35 @@
   async function loadOrders() {
     const list = $("#orders-list");
     if (state.purchases.length === 0) {
-      list.innerHTML = `<div class="empty"><span class="empty__icon">…</span><p class="empty__text">Загружаем…</p></div>`;
+      list.innerHTML = `
+        <div class="skel skel--order"></div>
+        <div class="skel skel--order"></div>
+        <div class="skel skel--order"></div>
+      `;
     }
     try {
       state.purchases = await api("/api/purchases");
       renderOrders();
     } catch (err) {
       if (err.status === 401) {
-        if (tg) {
-          list.innerHTML = `
-            <div class="empty">
-              <span class="empty__icon">
-                <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
-                  <path d="M12 8v4l3 2"/>
-                </svg>
-              </span>
-              <h3 class="empty__title">Сессия не валидна</h3>
-              <p class="empty__text">Обновите страницу или откройте магазин заново через кнопку «Магазин» в чате с ботом.</p>
-              <button class="cta cta--primary" id="orders-retry" type="button">Обновить</button>
-            </div>
-          `;
-          const retry = document.getElementById("orders-retry");
-          if (retry) retry.addEventListener("click", () => { state.purchases = []; loadOrders(); });
-        } else {
-          list.innerHTML = `
-            <div class="empty">
-              <span class="empty__icon">
-                <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                </svg>
-              </span>
-              <h3 class="empty__title">Откройте через Telegram</h3>
-              <p class="empty__text">История заказов видна в приложении Telegram. Откройте бота @splitovabot и нажмите кнопку «Магазин».</p>
-            </div>
-          `;
-        }
+        list.innerHTML = `
+          <div class="empty">
+            <span class="empty__icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </span>
+            <h3 class="empty__title">Откройте через Telegram</h3>
+            <p class="empty__text">История заказов видна только в Telegram. Откройте бота и нажмите кнопку «Магазин».</p>
+          </div>
+        `;
         return;
       }
-      list.innerHTML = `<div class="empty"><h3 class="empty__title">Не удалось загрузить</h3><p class="empty__text">${err.message || ""}</p></div>`;
+      list.innerHTML = `<div class="empty"><h3 class="empty__title">Не удалось загрузить</h3><p class="empty__text">${escapeHTML(err.message || "")}</p></div>`;
     }
   }
+
   function renderOrders() {
     const list = $("#orders-list");
     list.innerHTML = "";
@@ -516,7 +609,7 @@
       list.innerHTML = `
         <div class="empty">
           <span class="empty__icon">
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
               <path d="M3 6h18"/>
               <path d="M16 10a4 4 0 0 1-8 0"/>
@@ -525,7 +618,7 @@
           <h3 class="empty__title">Заказов пока нет</h3>
           <p class="empty__text">Купите первый аккаунт — он появится здесь и будет доступен для копирования.</p>
           <button class="cta cta--primary" type="button" data-go="accounts">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
             Купить аккаунты
           </button>
         </div>
@@ -533,31 +626,32 @@
       list.querySelector("[data-go]").addEventListener("click", () => showScreen("accounts"));
       return;
     }
-    state.purchases.forEach((p) => {
+    state.purchases.forEach((p, idx) => {
       const card = document.createElement("article");
       card.className = "order";
-      const title = p.category === "wb" ? "Wildberries" : "Яндекс Сплит";
+      card.style.setProperty("--stagger", idx);
+      const title = categoryTitle(p.category);
       const dt = formatDate(p.created_at);
       card.innerHTML = `
         <div class="order__head">
-          <span class="order__title">${title}</span>
+          <span class="order__title">${escapeHTML(title)}</span>
           <span class="order__limit">Лимит ${fmtMoney(p.limit_rub)}</span>
         </div>
         <div class="order__details">
           <div class="order__row">
             <span class="order__label">ФИО</span>
-            <span class="order__value">${p.last_name} ${p.first_name}</span>
-            <button class="order__copy" data-copy="${p.last_name} ${p.first_name}" type="button">Копировать</button>
+            <span class="order__value">${escapeHTML(p.last_name)} ${escapeHTML(p.first_name)}</span>
+            <button class="order__copy" data-copy="${escapeHTML(p.last_name)} ${escapeHTML(p.first_name)}" type="button">Копировать</button>
           </div>
           <div class="order__row">
             <span class="order__label">Логин</span>
-            <span class="order__value">${p.login}</span>
-            <button class="order__copy" data-copy="${p.login}" type="button">Копировать</button>
+            <span class="order__value">${escapeHTML(p.login)}</span>
+            <button class="order__copy" data-copy="${escapeHTML(p.login)}" type="button">Копировать</button>
           </div>
           <div class="order__row">
             <span class="order__label">Пароль</span>
-            <span class="order__value">${p.password}</span>
-            <button class="order__copy" data-copy="${p.password}" type="button">Копировать</button>
+            <span class="order__value">${escapeHTML(p.password)}</span>
+            <button class="order__copy" data-copy="${escapeHTML(p.password)}" type="button">Копировать</button>
           </div>
         </div>
         <div class="order__footer">
@@ -571,6 +665,7 @@
       list.appendChild(card);
     });
   }
+
   function formatDate(iso) {
     try {
       const d = new Date(iso.replace(" ", "T") + "Z");
@@ -630,7 +725,6 @@
     if (methodTon) methodTon.addEventListener("click", () => { haptic("light"); selectMethod("ton"); });
     if (methodManual) methodManual.addEventListener("click", () => { haptic("light"); selectMethod("manual"); });
 
-    // Hide TON option if backend disabled it.
     if (state.me && state.me.ton_enabled === false && methodTon) {
       methodTon.style.display = "none";
       selectMethod("manual");
@@ -682,7 +776,7 @@
         <div class="dlg-sub">Поддержка 24/7 — пишите владельцу. Отвечает быстро.</div>
         <div class="dlg-actions">
           <button class="dlg-btn" type="button" data-action="cancel">Закрыть</button>
-          <button class="dlg-btn dlg-btn--primary" type="button" data-action="ok">Написать @${handle}</button>
+          <button class="dlg-btn dlg-btn--primary" type="button" data-action="ok">Написать @${escapeHTML(handle)}</button>
         </div>
       `;
       wrap.querySelector('[data-action="cancel"]').addEventListener("click", closeModal);
@@ -703,17 +797,15 @@
         if (target) showScreen(target);
       });
     });
-    // Quick action plates on home
     $$("[data-go]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = btn.getAttribute("data-go");
         if (target) showScreen(target);
       });
     });
-    // Balance pill → topup
     $("#balance-pill").addEventListener("click", () => showScreen("topup"));
-    // Orders refresh
-    $("#orders-refresh").addEventListener("click", () => { state.purchases = []; loadOrders(); });
+    const ref = $("#orders-refresh");
+    if (ref) ref.addEventListener("click", () => { state.purchases = []; loadOrders(); });
   }
 
   function bindModal() {
@@ -736,10 +828,10 @@
     const params = new URLSearchParams(location.search);
     const screen = params.get("screen");
     const tier = params.get("tier");
-    if (screen && ["home","accounts","manuals","orders","topup"].includes(screen)) {
+    if (screen && SCREEN_LIST.includes(screen)) {
       state.activeScreen = screen;
     }
-    if (tier && ["split_basic","split_improved","wb"].includes(tier)) {
+    if (tier) {
       state.activeTier = tier;
       state.activeScreen = "accounts";
     }
@@ -765,8 +857,13 @@
     ]);
     state.catalog = catalog || [];
     state.tiers = tiers || [];
+    // Ensure activeTier exists in the available list (otherwise pick first).
+    if (state.tiers.length && !state.tiers.some((t) => t.id === state.activeTier)) {
+      state.activeTier = state.tiers[0].id;
+    }
     renderTierSegment();
     renderAccountsList();
+    renderCategoryStrip();
   }
 
   async function bootstrap() {
@@ -777,6 +874,7 @@
     readScreenFromURL();
     await loadCatalogAndTiers();
     await loadMe();
+    loadReviews();
     showScreen(state.activeScreen);
   }
 

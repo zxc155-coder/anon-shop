@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from .auth import InitDataError, WebAppUser, authenticate
-from .catalog import CATALOG, TIER_META, get_product
+from .catalog import CATALOG, FAQ_ITEMS, REVIEWS, TIER_META, get_product
 from .config import Settings, get_settings
 from .generator import generate_account
 from .payments import (
@@ -73,6 +73,7 @@ class ProductOut(BaseModel):
     limit_rub: int = Field(serialization_alias="limit")
     price_rub: int = Field(serialization_alias="price")
     description: str
+    highlight: str = ""
 
 
 class TierOut(BaseModel):
@@ -86,6 +87,19 @@ class ManualOut(BaseModel):
     idx: int
     title: str
     url: str
+
+
+class FaqOut(BaseModel):
+    id: str
+    title: str
+    category: str
+    body: str
+
+
+class ReviewOut(BaseModel):
+    author: str
+    rating: str
+    text: str
 
 
 class MeOut(BaseModel):
@@ -145,8 +159,25 @@ async def catalog_endpoint() -> list[ProductOut]:
             limit_rub=p.limit_rub,
             price_rub=p.price_rub,
             description=p.description,
+            highlight=p.highlight,
         )
         for p in CATALOG
+    ]
+
+
+@router.get("/api/faq", response_model=list[FaqOut])
+async def faq_endpoint() -> list[FaqOut]:
+    return [
+        FaqOut(id=item["id"], title=item["title"], category=item["category"], body=item["body"])
+        for item in FAQ_ITEMS
+    ]
+
+
+@router.get("/api/reviews", response_model=list[ReviewOut])
+async def reviews_endpoint() -> list[ReviewOut]:
+    return [
+        ReviewOut(author=item["author"], rating=item["rating"], text=item["text"])
+        for item in REVIEWS
     ]
 
 
